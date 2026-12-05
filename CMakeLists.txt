@@ -6,22 +6,41 @@ include(GNUInstallDirs)
 set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+if (WIN32)
+	set(BUILD_EXAMPLES_DEFAULT OFF)
+else()
+	set(BUILD_EXAMPLES_DEFAULT ON)
+endif()
+option(BUILD_EXAMPLES "Build example programs" BUILD_EXAMPLES_DEFAULT)
 option(USE_STD_THREAD "Use C++ threads" ON)
 option(FFMPEG_DLL "Use runtime dynamic linking for FFmpeg shared libraries" OFF)
 option(FFMPEG_DLL_COMBINED "Use single shared library for all FFmpeg library routines" OFF)
 
-if (NOT FFMPEG_DLL)
+if (NOT FFMPEG_DLL OR BUILD_EXAMPLES)
 	find_package(PkgConfig REQUIRED)
 
-	pkg_check_modules(
-		FFMPEG
-		REQUIRED
-		libswscale
-		libswresample
-		libavutil
-		libavformat
-		libavcodec
-	)
+	if (NOT FFMPEG_DLL)
+		pkg_check_modules(
+			FFMPEG
+			REQUIRED
+			libswscale
+			libswresample
+			libavutil
+			libavformat
+			libavcodec
+		)
+	endif()
+	if (BUILD_EXAMPLES)
+		pkg_check_modules(
+			SDL
+			REQUIRED
+			sdl3
+		)
+
+		include_directories(
+			${SDL_INCLUDE_DIRS}
+		)
+	endif()
 endif()
 
 include_directories(
@@ -85,3 +104,24 @@ install(
 	DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 
+if (BUILD_EXAMPLES)
+	if (WIN32)
+		set(EXE_TYPE WIN32)
+	endif()
+
+	add_executable(
+		lgvidplay
+		${EXE_TYPE}
+		examples/lgvidplay.cpp
+	)
+
+	target_link_libraries(lgvidplay PRIVATE lgvid ${SDL_LIBRARIES})
+
+	target_link_directories(lgvidplay PRIVATE ${SDL_LIBRARY_DIRS})
+
+	install(
+		TARGETS
+		lgvidplay
+		RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+	)
+endif()
